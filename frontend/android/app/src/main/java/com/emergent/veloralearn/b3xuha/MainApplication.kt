@@ -1,4 +1,4 @@
-package com.veloralearn.b3xuha
+package com.emergent.veloralearn.b3xuha
 
 import android.app.Application
 import android.content.res.Configuration

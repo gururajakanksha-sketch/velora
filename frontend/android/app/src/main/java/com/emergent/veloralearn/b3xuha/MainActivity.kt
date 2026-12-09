@@ -1,4 +1,4 @@
-package com.veloralearn.b3xuha
+package com.emergent.veloralearn.b3xuha
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build
