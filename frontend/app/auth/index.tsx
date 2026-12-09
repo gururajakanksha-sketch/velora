@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, View, Text, Pressable, ActivityIndicator } from "react-native";
+import { StyleSheet, View, Text, Pressable, ActivityIndicator, Modal, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, { FadeInUp } from "react-native-reanimated";
@@ -12,12 +12,14 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { signInWithGoogle } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [wakingBackend, setWakingBackend] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   const onGoogle = async () => {
     setBusy(true);
     setErr(null);
-    const r = await signInWithGoogle();
+    const r = await signInWithGoogle((stage) => setWakingBackend(stage === "waking"));
+    setWakingBackend(false);
     setBusy(false);
     if (!r.ok && r.error && r.error !== "cancelled") setErr(r.error);
   };
@@ -88,7 +90,9 @@ export default function LoginScreen() {
 
         {err && (
           <Text testID="auth-error" style={styles.err}>
-            Couldn't sign in ({err}). Try again in a moment.
+            {err === "backend_start_timeout"
+              ? "Velora is taking longer than usual to start. Please try again."
+              : `Couldn't sign in (${err}). Try again in a moment.`}
           </Text>
         )}
 
@@ -98,6 +102,31 @@ export default function LoginScreen() {
           <Text style={styles.finePrintLink}>privacy</Text> policy.
         </Text>
       </Animated.View>
+
+      <Modal
+        visible={wakingBackend}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => {}}
+      >
+        <View style={styles.wakeBackdrop}>
+          <View style={styles.wakeCard}>
+            <Image
+              source={require("../../assets/images/icon.png")}
+              style={styles.wakeLogo}
+              resizeMode="contain"
+              accessibilityLabel="Velora"
+            />
+            <ActivityIndicator color={colors.navy} size="large" />
+            <Text style={styles.wakeTitle}>Waking up Velora</Text>
+            <Text style={styles.wakeMessage}>
+              Our sign-in service is starting. This can take a minute or two. Please keep this
+              screen open.
+            </Text>
+          </View>
+        </View>
+      </Modal>
     </GridPaper>
   );
 }
@@ -199,6 +228,42 @@ const styles = StyleSheet.create({
     fontFamily: font.text,
     fontSize: fontSize.sm,
     color: colors.error,
+    textAlign: "center",
+  },
+  wakeBackdrop: {
+    flex: 1,
+    backgroundColor: colors.scrim,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+  },
+  wakeCard: {
+    width: "100%",
+    maxWidth: 340,
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.xl,
+    borderRadius: radius.xl,
+    backgroundColor: colors.paper,
+    ...shadow.card,
+  },
+  wakeLogo: {
+    width: 112,
+    height: 112,
+    borderRadius: radius.md,
+  },
+  wakeTitle: {
+    fontFamily: font.display,
+    fontSize: fontSize.xl,
+    fontWeight: "600",
+    color: colors.ink,
+    textAlign: "center",
+  },
+  wakeMessage: {
+    fontFamily: font.text,
+    fontSize: fontSize.md,
+    lineHeight: 22,
+    color: colors.inkSoft,
     textAlign: "center",
   },
   finePrint: {

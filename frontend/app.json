@@ -2,7 +2,7 @@
   "expo": {
     "name": "Velora",
     "slug": "frontend",
-    "version": "1.0.0",
+    "version": "1.0.8",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "frontend",
@@ -18,7 +18,8 @@
         "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.veloralearn.b3xuha",
+      "package": "com.emergent.veloralearn.b3xuha",
+      "versionCode": 113,
       "queries": [
         {
           "intent": [

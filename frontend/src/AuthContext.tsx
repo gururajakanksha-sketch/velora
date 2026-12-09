@@ -9,8 +9,11 @@ type AuthState = {
   status: "loading" | "authenticated" | "unauthenticated";
   user: User | null;
 };
+type GoogleSignInStage = "waking" | "opening";
 type Ctx = AuthState & {
-  signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  signInWithGoogle: (
+    onStage?: (stage: GoogleSignInStage) => void
+  ) => Promise<{ ok: boolean; error?: string }>;
   processSessionId: (sessionId: string) => Promise<{ ok: boolean; error?: string }>;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -18,6 +21,43 @@ type Ctx = AuthState & {
 };
 
 const AuthContext = createContext<Ctx | null>(null);
+
+async function waitForBackend() {
+  const baseUrl = process.env.EXPO_PUBLIC_BACKEND_URL?.replace(/\/+$/, "");
+  if (!baseUrl) throw new Error("backend_unavailable");
+
+  const deadline = Date.now() + 120_000;
+  let retryDelay = 1_000;
+
+  while (Date.now() < deadline) {
+    const controller = new AbortController();
+    const timeout = setTimeout(
+      () => controller.abort(),
+      Math.min(15_000, deadline - Date.now())
+    );
+
+    try {
+      const response = await fetch(`${baseUrl}/api/`, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      const body = await response.json().catch(() => null);
+      if (response.ok && body?.app === "Velora" && body?.status === "ok") return;
+    } catch {
+      // Render can temporarily fail requests while the free service starts.
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const remaining = deadline - Date.now();
+    if (remaining > 0) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(retryDelay, remaining)));
+      retryDelay = Math.min(retryDelay * 2, 5_000);
+    }
+  }
+
+  throw new Error("backend_start_timeout");
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "loading", user: null });
@@ -79,7 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (onStage?: (stage: GoogleSignInStage) => void) => {
     const redirectUrl =
       Platform.OS === "web"
         ? (typeof window !== "undefined" ? window.location.origin + "/" : "/")
@@ -97,6 +137,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
+      if (Platform.OS !== "web") {
+        onStage?.("waking");
+        await waitForBackend();
+      }
+      onStage?.("opening");
+
       const result = await WebBrowser.openAuthSessionAsync(
         authUrl,
         redirectUrl,
